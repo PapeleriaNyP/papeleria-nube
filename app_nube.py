@@ -556,25 +556,26 @@ with tab5:
     st.markdown("#### 🏆 Top Clientes (Histórico)")
     ranking_cli = {}
     for v in datos.get("ventas", []):
-        cli = str(v.get("cliente", "Consumidor Final")).strip() or "Consumidor Final"
-        if cli.lower() == "consumidor final":
+        cli_raw = " ".join(str(v.get("cliente", "Consumidor Final")).split())
+        if not cli_raw or cli_raw.lower() == "consumidor final":
             continue
-        reg = ranking_cli.setdefault(cli, {"pedidos": 0, "total": 0.0, "abonado": 0.0})
+        clave_cli = cli_raw.lower()
+        reg = ranking_cli.setdefault(clave_cli, {"nombre": cli_raw.title(), "pedidos": 0, "total": 0.0, "abonado": 0.0})
         reg["pedidos"] += 1
         reg["total"] += float(v.get("total", 0.0))
         reg["abonado"] += float(v.get("pagado", v.get("total", 0.0)))
 
     if ranking_cli:
-        top_ordenado = sorted(ranking_cli.items(), key=lambda x: x[1]["total"], reverse=True)[:15]
+        top_ordenado = sorted(ranking_cli.values(), key=lambda x: x["total"], reverse=True)[:15]
         tabla_cli = [
             {
                 "Puesto": f"#{idx_c}",
-                "Cliente": nombre_c,
+                "Cliente": info_c["nombre"],
                 "Pedidos": info_c["pedidos"],
                 "Total Comprado": f"${info_c['total']:,.0f}",
                 "Abonado": f"${info_c['abonado']:,.0f}"
             }
-            for idx_c, (nombre_c, info_c) in enumerate(top_ordenado, 1)
+            for idx_c, info_c in enumerate(top_ordenado, 1)
         ]
         st.table(tabla_cli)
     else:
