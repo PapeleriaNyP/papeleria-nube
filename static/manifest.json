@@ -1,20 +1,21 @@
 {
   "name": "Papelería Creativa N y P",
   "short_name": "Papelería NyP",
-  "start_url": "/",
+  "start_url": "/papeleria-nube/",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#D946EF",
   "icons": [
     {
-      "src": "/app/static/logo.png",
+      "src": "/papeleria-nube/static/logo.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/app/static/logo.png",
+      "src": "/papeleria-nube/static/logo.png",
       "sizes": "512x512",
       "type": "image/png"
     }
   ]
 }
+
