@@ -257,12 +257,25 @@ with tab2:
 # ==================== TAB 3: PRODUCTOS Y RECETAS ====================
 with tab3:
     st.subheader("Armar o Editar Producto")
+    modo_precio = st.radio(
+        "Modo de cálculo del precio:",
+        ["Calcular por % Ganancia", "Fijar Precio Final"],
+        index=1 if st.session_state.get("edit_p_modo") == "fijo" else 0,
+        horizontal=True
+    )
+
     p1, p2, p3, p4 = st.columns([2, 1.5, 1, 1])
     p_nom = p1.text_input("Nombre del Producto", value=st.session_state.get("edit_p_nom", ""))
     imps_nombres = [i["nombre"] for i in datos.get("impresoras", [])]
     p_imp = p2.selectbox("Impresora", imps_nombres if imps_nombres else ["Sin impresora"])
     p_inf = p3.number_input("% Inflación", value=float(st.session_state.get("edit_p_inf", 20.0)), step=5.0)
-    p_gan = p4.number_input("% Ganancia", value=float(st.session_state.get("edit_p_gan", 100.0)), step=10.0)
+
+    if modo_precio == "Calcular por % Ganancia":
+        p_gan = p4.number_input("% Ganancia", value=float(st.session_state.get("edit_p_gan", 100.0)), step=10.0)
+        p_fijo = 0.0
+    else:
+        p_fijo = p4.number_input("Precio Final ($)", value=float(st.session_state.get("edit_p_fijo", 1000.0)), step=50.0)
+        p_gan = 0.0
 
     r1, r2, r3 = st.columns([2, 1, 1])
     ins_nombres = [i["nombre"] for i in datos.get("insumos", [])]
@@ -284,35 +297,72 @@ with tab3:
 
     if st.session_state.receta_temp:
         st.info("📋 **Receta actual:** " + ", ".join(f"{r['cantidad']:g}x {r['insumo']}" for r in st.session_state.receta_temp))
+        
+        prod_vista = {
+            "impresora": p_imp,
+            "inflacion": p_inf,
+            "ganancia": p_gan,
+            "modo_precio": "fijo" if modo_precio == "Fijar Precio Final" else "porcentaje",
+            "precio_fijo": p_fijo,
+            "receta": st.session_state.receta_temp
+        }
+        c_base, c_inf, c_imp, g_pesos, p_final = calcular_producto(prod_vista, datos)
+        pct_real = (g_pesos / c_inf * 100.0) if c_inf > 0 else 0.0
+        
+        if modo_precio == "Fijar Precio Final":
+            if g_pesos < 0:
+                st.error(f"⚠️ Estás perdiendo **${abs(g_pesos):,.0f}** ({pct_real:.1f}%). Costo c/inf + imp: **${(c_inf + c_imp):,.0f}**")
+            else:
+                st.success(f"💰 Con precio **${p_final:,.0f}** → Ganancia: **${g_pesos:,.0f}** (**{pct_real:.1f}%** sobre costo c/inflación)")
+            p_gan_guardar = round(pct_real, 2)
+        else:
+            st.success(f"💰 Precio Final calculado: **${p_final:,.0f}** (Ganancia limpia: **${g_pesos:,.0f}**)")
+            p_gan_guardar = p_gan
+
         gs1, gs2 = st.columns(2)
         if gs1.button("💾 Guardar Producto", type="primary", use_container_width=True):
             if p_nom.strip():
                 datos["productos"] = [p for p in datos.get("productos", []) if p["nombre"].lower() != p_nom.strip().lower()]
-                datos["productos"].append({"nombre": p_nom.strip(), "impresora": p_imp, "inflacion": p_inf, "ganancia": p_gan, "receta": list(st.session_state.receta_temp)})
+                datos["productos"].append({
+                    "nombre": p_nom.strip(),
+                    "impresora": p_imp,
+                    "inflacion": p_inf,
+                    "ganancia": p_gan_guardar,
+                    "modo_precio": "fijo" if modo_precio == "Fijar Precio Final" else "porcentaje",
+                    "precio_fijo": p_fijo,
+                    "receta": list(st.session_state.receta_temp)
+                })
                 st.session_state.receta_temp = []
                 st.session_state.edit_p_nom = ""
+                st.session_state.edit_p_modo = "porcentaje"
                 guardar_todo()
                 st.success("Producto guardado en la nube.")
                 st.rerun()
         if gs2.button("🧹 Limpiar Receta", use_container_width=True):
             st.session_state.receta_temp = []
+            st.session_state.edit_p_modo = "porcentaje"
             st.rerun()
 
     st.divider()
     for idx_p, pr in enumerate(datos.get("productos", [])):
-        base, _, imp_p, gan, final = calcular_producto(pr, datos)
-        cp1, cp2, cp3 = st.columns([3, 1, 1])
-        cp1.write(f"**{pr['nombre']}** — Costo: ${base:,.0f} | Precio Final: **${final:,.0f}**")
+        base, c_inf_l, imp_p, gan, final = calcular_producto(pr, datos)
+        pct_l = (gan / c_inf_l * 100.0) if c_inf_l > 0 else pr.get("ganancia", 0.0)
+        etiqueta_modo = "📌 Fijo" if pr.get("modo_precio") == "fijo" else "📈 %"
+        cp1, cp2, cp3 = st.columns([3.5, 1, 1])
+        cp1.write(f"**{pr['nombre']}** ({etiqueta_modo}) — Costo: ${base:,.0f} | Gan: ${gan:,.0f} ({pct_l:.0f}%) | Final: **${final:,.0f}**")
         if cp2.button("✏️ Editar", key=f"edp_{idx_p}"):
             st.session_state.edit_p_nom = pr["nombre"]
             st.session_state.edit_p_inf = pr.get("inflacion", 20.0)
             st.session_state.edit_p_gan = pr.get("ganancia", 100.0)
+            st.session_state.edit_p_modo = pr.get("modo_precio", "porcentaje")
+            st.session_state.edit_p_fijo = pr.get("precio_fijo", final)
             st.session_state.receta_temp = [dict(r) for r in pr.get("receta", [])]
             st.rerun()
         if cp3.button("🗑️ Borrar", key=f"delp_{idx_p}"):
             datos["productos"].pop(idx_p)
             guardar_todo()
             st.rerun()
+
 
 
 
