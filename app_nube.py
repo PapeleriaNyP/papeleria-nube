@@ -5,7 +5,9 @@ from motor import calcular_producto, filtrar_ventas
 from logica_web import es_hoja, totalizar_pedido, generar_texto_presupuesto, crear_pdf_bytes
 from nube_supabase import iniciar_sesion_web, registrar_usuario_web, cargar_datos_usuario, guardar_datos_usuario
 
-st.set_page_config(page_title="Papelería Creativa N y P", page_icon="✨", layout="wide")
+st.set_page_config(page_title="Papelería Creativa N y P", page_icon="logo.png", layout="wide")
+st.markdown('<link rel="manifest" href="/app/static/manifest.json">', unsafe_allow_html=True)
+
 
 def guardar_todo():
     guardar_datos_usuario(
