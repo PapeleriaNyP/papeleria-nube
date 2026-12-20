@@ -3,11 +3,14 @@ from datetime import datetime
 from fpdf import FPDF
 from motor import calcular_producto, calcular_envio
 
+# ==================== CÁLCULOS DE HOJAS Y PRESUPUESTOS ====================
 def es_hoja(nombre_insumo):
+    # Detecta si un insumo corresponde a papel/hoja para cobrar hoja entera cuando corresponda
     nom = nombre_insumo.lower()
     return any(p in nom for p in ("hoja", "papel", "cartulina", "fotograf", "opalina", "sticker", "ilustracion", "ilustración", "vinilo"))
 
 def subtotal_item(pr, cant, hoja_entera, datos):
+    # Calcula el subtotal de un ítem sumando el sobrante de hoja si está marcada la opción
     _, _, _, _, final = calcular_producto(pr, datos)
     sub = final * cant
     if hoja_entera:
@@ -21,6 +24,7 @@ def subtotal_item(pr, cant, hoja_entera, datos):
     return round(sub, 0)
 
 def totalizar_pedido(datos, items, envio_nom, hoja_entera):
+    # Suma todos los ítems del pedido, aplica descuentos mayoristas por cantidad y suma el envío
     cfg = datos["config"]
     env = calcular_envio(envio_nom, datos)
     tot_norm, cant_total = 0.0, 0.0
@@ -31,10 +35,13 @@ def totalizar_pedido(datos, items, envio_nom, hoja_entera):
     tot_desc = tot_norm * (1.0 - desc / 100.0)
     return round(tot_norm + env, 0), round(tot_desc + env, 0), desc, env
 
-def generar_texto_presupuesto(datos, items, envio_nom, hoja_entera, nota="", sena=0.0):
+def generar_texto_presupuesto(datos, items, envio_nom, hoja_entera, nota="", sena=0.0, fecha_ent=""):
+    # Arma el mensaje listo para copiar y enviar por WhatsApp al cliente
     norm, may, desc, env = totalizar_pedido(datos, items, envio_nom, hoja_entera)
     cobrar = may if desc > 0 else norm
     lineas = ["✨ *PRESUPUESTO - PAPELERÍA CREATIVA N y P* ✨"]
+    if fecha_ent:
+        lineas.append(f"📅 *Fecha de Entrega:* {fecha_ent}")
     if nota:
         lineas.append(f"🎨 *Detalles / Temática:* {nota}")
     for pr, cant in items:
@@ -48,7 +55,9 @@ def generar_texto_presupuesto(datos, items, envio_nom, hoja_entera, nota="", sen
         lineas.append(f"⏳ Saldo al retirar/entregar: *${cobrar - sena:,.0f}*")
     return "\n".join(lineas)
 
+# ==================== GENERADORES DE PDF ====================
 def _txt_seguro(texto):
+    # Limpia tildes y caracteres especiales para evitar errores en FPDF
     reemplazos = {"á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "Á": "A", "É": "E", "Í": "I", "Ó": "O", "Ú": "U", "ñ": "n", "Ñ": "N"}
     t = str(texto)
     for k, v in reemplazos.items():
@@ -56,6 +65,7 @@ def _txt_seguro(texto):
     return t.encode("latin-1", "ignore").decode("latin-1")
 
 def crear_pdf_bytes(datos, tipo, venta=None):
+    # Genera PDFs individuales: catálogo, stock actual, lista de compras o recibo de venta
     pdf = FPDF()
     pdf.add_page()
     if os.path.exists("logo.png"):
@@ -77,6 +87,7 @@ def crear_pdf_bytes(datos, tipo, venta=None):
             _, _, _, _, final = calcular_producto(pr, datos)
             pdf.cell(130, 8, _txt_seguro(pr["nombre"]), border=1)
             pdf.cell(60, 8, f"${final:,.0f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
+
     elif tipo == "stock":
         pdf.set_font("Helvetica", "B", 10)
         pdf.cell(90, 9, "Material", border=1)
@@ -90,11 +101,30 @@ def crear_pdf_bytes(datos, tipo, venta=None):
             pdf.cell(35, 8, f"${it['precio']:,.0f}", border=1, align="R")
             pdf.cell(35, 8, f"${cu:,.2f}", border=1, align="R")
             pdf.cell(30, 8, f"{it.get('stock', it['unidades']):.1f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
+
+    elif tipo == "compras":
+        # Lista exclusiva de insumos cuyo stock es igual o menor al mínimo definido
+        pdf.set_font("Helvetica", "B", 10)
+        pdf.cell(75, 9, "Insumo a Reponer", border=1)
+        pdf.cell(28, 9, "Stock Act.", border=1, align="R")
+        pdf.cell(28, 9, "Minimo", border=1, align="R")
+        pdf.cell(59, 9, "Proveedor / Link", border=1, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", "", 9)
+        for it in datos.get("insumos", []):
+            stk = float(it.get("stock", it.get("unidades", 0)))
+            min_s = float(it.get("minimo", 0))
+            if stk <= min_s:
+                pdf.cell(75, 8, _txt_seguro(it["nombre"])[:38], border=1)
+                pdf.cell(28, 8, f"{stk:.1f}", border=1, align="R")
+                pdf.cell(28, 8, f"{min_s:.1f}", border=1, align="R")
+                pdf.cell(59, 8, _txt_seguro(it.get("link", "-"))[:30], border=1, new_x="LMARGIN", new_y="NEXT")
+
     elif tipo == "recibo" and venta:
         pdf.set_font("Helvetica", "B", 11)
         pdf.cell(0, 8, _txt_seguro(f"Cliente: {venta.get('cliente', 'Consumidor Final')}"), border=1, new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("Helvetica", "", 10)
-        pdf.cell(0, 8, _txt_seguro(f"Pedido: {venta.get('producto', '')} | Entrega: {venta.get('envio', '')}"), border=1, new_x="LMARGIN", new_y="NEXT")
+        info_ent = f" | Fecha Entrega: {venta['fecha_entrega']}" if venta.get("fecha_entrega") else ""
+        pdf.cell(0, 8, _txt_seguro(f"Pedido: {venta.get('producto', '')} | Envio: {venta.get('envio', '')}{info_ent}"), border=1, new_x="LMARGIN", new_y="NEXT")
         tot, pag = venta.get("total", 0.0), venta.get("pagado", 0.0)
         pdf.set_font("Helvetica", "B", 11)
         pdf.cell(0, 9, f"Total: ${tot:,.0f}  |  Abonado: ${pag:,.0f}  |  Saldo: ${max(0.0, tot - pag):,.0f}", border=1, new_x="LMARGIN", new_y="NEXT")
@@ -102,6 +132,7 @@ def crear_pdf_bytes(datos, tipo, venta=None):
     return bytes(pdf.output())
 
 def crear_pdf_ventas_lista(ventas_lista, titulo_filtro="Todas"):
+    # Genera un reporte en PDF con todo el listado filtrado de ventas y sus totales
     pdf = FPDF()
     pdf.add_page()
     if os.path.exists("logo.png"):
