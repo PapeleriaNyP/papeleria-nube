@@ -1,0 +1,446 @@
+{
+    "insumos": [
+        {
+            "nombre": "papel ilustracion A4",
+            "precio": 13989.0,
+            "unidades": 100.0,
+            "stock": 500.0,
+            "minimo": 50.0,
+            "link": "https://www.mercadolibre.com.ar/papel-ilustracion-inkjet-brillo-120-grs-a4-100-hojas-art-jet/up/MLAU5495922906?pdp_filters=item_id%3AMLA2180213739#polycard_client=search-desktop&be_origin=searchv2&overlay_label=not_apply&search_layout=grid&position=35&type=product&tracking_id=4a9f6200-c200-4ba8-b154-ab29dad13a62&overlay_label_capability=not_apply&wid=MLA2180213739&sid=search",
+            "fecha": "18/12/2026",
+            "estado": "Actualizado ML"
+        },
+        {
+            "nombre": "iman adhesivo A4",
+            "precio": 38102.0,
+            "unidades": 20.0,
+            "stock": 11.25,
+            "minimo": 10.0,
+            "link": "https://www.mercadolibre.com.ar/rollo-iman-plancha-31cm-x-5-metros-04mm-souvenir-grafica/up/MLAU6023202493?pdp_filters=item_id:MLA2328768999|item_id:MLA2328768999#is_advertising=true&searchVariation=MLAU6023202493&backend_model=search-backend&be_origin=searchv2&position=25&search_layout=grid&type=pad&tracking_id=ac009766-551e-41b2-ad04-6cdbb0cc7f92&ad_domain=VQCATCORE_LST&ad_position=25&ad_click_id=OWJjNGNiMzktMWRkOC00Yzk0LTkxNjAtNjc4ZDU2MzRhZDRi",
+            "fecha": "18/12/2026",
+            "estado": "Actualizado ML"
+        },
+        {
+            "nombre": "Kit Tinta Brother Color",
+            "precio": 117949.0,
+            "unidades": 250.0,
+            "stock": 243.25,
+            "minimo": 50.0,
+            "link": "https://www.mercadolibre.com.ar/tinta-brother-btd60bk-bt5001-4-colores-220-420-720-tinta-negro-amarillo-cian-y-magenta/p/MLA36933939?offer_type=BEST_INSTALLMENTS",
+            "fecha": "18/12/2026",
+            "estado": "Actualizado ML"
+        },
+        {
+            "nombre": "papel resma hoja 75gr",
+            "precio": 12000.0,
+            "unidades": 500.0,
+            "stock": 250.0,
+            "minimo": 100.0,
+            "link": "https://www.mercadolibre.com.ar/resma-papel-punax-multifuncion-a4-75g-500-hojas/up/MLAU6111665175?pdp_filters=shipping:fulfillment#intervention_type=full&position=1&search_layout=grid&type=cart_intervention&tracking_id=99fac5ce-2d0a-4578-b6b3-cf87216431e5",
+            "fecha": "18/12/2026",
+            "estado": "Manual"
+        },
+        {
+            "nombre": "toner laser tn1060 x2",
+            "precio": 15000.0,
+            "unidades": 2000.0,
+            "stock": 3000.0,
+            "minimo": 1000.0,
+            "link": "https://www.mercadolibre.com.ar/combo-x2-toner-alternativo-para-brother-1212w-1200-1617-1060/up/MLAU210456398#polycard_client=recommendations_pdp-v2p&reco_backend=ranker_retrieval_online_vpp_v2p&reco_model=coldstart_low_exposition&reco_client=pdp-v2p&reco_item_pos=0&reco_backend_type=low_level&reco_id=692d19b3-3aca-4f82-8f03-a214c66642d1&wid=MLA1110294913&sid=recos",
+            "fecha": "18/12/2026",
+            "estado": "Manual"
+        },
+        {
+            "nombre": "Papel Opalina",
+            "precio": 14000.0,
+            "unidades": 100.0,
+            "stock": 70.0,
+            "minimo": 40.0,
+            "link": "https://www.mercadolibre.com.ar/chambril-180g-a4-x100h/up/MLAU6114941074?pdp_filters=item_id%3AMLA4258158950#polycard_client=search-desktop&be_origin=searchv2&overlay_label=not_apply&search_layout=grid&position=1&type=product&tracking_id=fe8a53b8-5000-4234-9ec0-95f242c61a41&overlay_label_capability=not_apply&wid=MLA4258158950&sid=search",
+            "fecha": "18/12/2026",
+            "estado": "Manual"
+        },
+        {
+            "nombre": "Papel Fotográfico A4",
+            "precio": 19900.0,
+            "unidades": 100.0,
+            "stock": 189.25,
+            "minimo": 20.0,
+            "link": "https://www.mercadolibre.com.ar/papel-artjet-fotografico-brillante-a4-200gr-x100-hojas/up/MLAU2905097392#polycard_client=search-desktop&be_origin=backend&overlay_label=not_apply&search_layout=grid&position=10&type=product&tracking_id=f6d132f9-1269-4cab-9236-ad369b9bde16&overlay_label_capability=not_apply&wid=MLA920800734&sid=search",
+            "fecha": "18/12/2026",
+            "estado": "Reposición"
+        },
+        {
+            "nombre": "palitos brochette",
+            "precio": 1400.0,
+            "unidades": 50.0,
+            "stock": 50.0,
+            "minimo": 40.0,
+            "link": "",
+            "fecha": "19/12/2026",
+            "estado": "Manual"
+        },
+        {
+            "nombre": "palito pincho",
+            "precio": 3000.0,
+            "unidades": 100.0,
+            "stock": 100.0,
+            "minimo": 90.0,
+            "link": "",
+            "fecha": "19/12/2026",
+            "estado": "Manual"
+        }
+    ],
+    "productos": [
+        {
+            "nombre": "foto completa a4",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 172.69,
+            "receta": [
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 1.0
+                },
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 1.0
+                }
+            ]
+        },
+        {
+            "nombre": "Polaroid",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 98.15,
+            "receta": [
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 0.16667
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.16667
+                }
+            ]
+        },
+        {
+            "nombre": "Foto 10cm x 15cm",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 135.43,
+            "receta": [
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 0.33333
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.33333
+                }
+            ]
+        },
+        {
+            "nombre": "Diseño diploma A4",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 87.42,
+            "receta": [
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 1.0
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.5
+                }
+            ]
+        },
+        {
+            "nombre": "Diploma A4",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 49.1,
+            "receta": [
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 1.0
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.5
+                }
+            ]
+        },
+        {
+            "nombre": "Foto A4 imantada",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 42.63,
+            "receta": [
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 1.0
+                },
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 1.0
+                },
+                {
+                    "insumo": "iman adhesivo A4",
+                    "cantidad": 1.0
+                }
+            ]
+        },
+        {
+            "nombre": "Foto 13 cm x 9 cm imantada",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 58.81,
+            "receta": [
+                {
+                    "insumo": "iman adhesivo A4",
+                    "cantidad": 0.25
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.25
+                },
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 0.25
+                }
+            ]
+        },
+        {
+            "nombre": "rotulo de elaboracion 100u",
+            "impresora": "brother laser hl1212w",
+            "inflacion": 20.0,
+            "ganancia": 461.38,
+            "receta": [
+                {
+                    "insumo": "papel resma hoja 75gr",
+                    "cantidad": 10.0
+                },
+                {
+                    "insumo": "toner laser tn1060 x2",
+                    "cantidad": 10.0
+                }
+            ]
+        },
+        {
+            "nombre": "tarjeta de presentacion",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 197.54,
+            "receta": [
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 0.125
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.125
+                }
+            ]
+        },
+        {
+            "nombre": "set de cartas navidad",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 53.24,
+            "receta": [
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 1.0
+                },
+                {
+                    "insumo": "papel resma hoja 75gr",
+                    "cantidad": 0.5
+                },
+                {
+                    "insumo": "papel ilustracion A4",
+                    "cantidad": 1.0
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 1.0
+                }
+            ]
+        },
+        {
+            "nombre": "topper 1u (9cm)",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 152.61,
+            "receta": [
+                {
+                    "insumo": "palito pincho",
+                    "cantidad": 1.0
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.16667
+                },
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 0.16667
+                }
+            ]
+        },
+        {
+            "nombre": "sticker 7 cm",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 234.8,
+            "receta": [
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.14286
+                },
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 0.14286
+                }
+            ]
+        },
+        {
+            "nombre": "sticker 5 cm",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 265.86,
+            "receta": [
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 0.04
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.04
+                }
+            ]
+        },
+        {
+            "nombre": "Foto 10 cm x 10 cm imantada",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 45.87,
+            "receta": [
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 0.25
+                },
+                {
+                    "insumo": "Papel Fotográfico A4",
+                    "cantidad": 0.25
+                },
+                {
+                    "insumo": "iman adhesivo A4",
+                    "cantidad": 0.25
+                }
+            ]
+        },
+        {
+            "nombre": "bolsa de regalo",
+            "impresora": "brother dcp t420w",
+            "inflacion": 20.0,
+            "ganancia": 10.0,
+            "receta": [
+                {
+                    "insumo": "papel ilustracion A4",
+                    "cantidad": 4.0
+                },
+                {
+                    "insumo": "Kit Tinta Brother Color",
+                    "cantidad": 3.0
+                }
+            ]
+        }
+    ],
+    "impresoras": [
+        {
+            "nombre": "brother dcp t420w",
+            "valor": 700000.0,
+            "meses": 12,
+            "porcentaje": 100.0
+        },
+        {
+            "nombre": "brother laser hl1212w",
+            "valor": 350000.0,
+            "meses": 6,
+            "porcentaje": 100.0
+        }
+    ],
+    "config": {
+        "nafta": 2000.0,
+        "litros_5c": 1.0,
+        "litros_1a5k": 2.5,
+        "litros_centro": 3.0,
+        "cant_m1": 50.0,
+        "desc_m1": 10.0,
+        "cant_m2": 100.0,
+        "desc_m2": 15.0,
+        "precio_nafta": 2000.0,
+        "litros_cerca": 1.0,
+        "litros_medio": 2.5
+    },
+    "ventas": [
+        {
+            "fecha": "18/12/2026 19:29",
+            "cliente": "maria",
+            "producto": "Foto 13 cm x 9 cm imantada",
+            "nota": "",
+            "cantidad": 19.0,
+            "envio": "Retira en local",
+            "total": 38000.0,
+            "pagado": 38000.0,
+            "estado": "Entregado",
+            "items": [
+                {
+                    "nombre": "Foto 13 cm x 9 cm imantada",
+                    "cantidad": 19.0
+                }
+            ],
+            "insumos_descontados": {
+                "iman adhesivo A4": 4.75,
+                "Kit Tinta Brother Color": 4.75,
+                "Papel Fotográfico A4": 4.75
+            }
+        },
+        {
+            "fecha": "18/12/2026 19:30",
+            "cliente": "marcela",
+            "producto": "foto completa a4",
+            "nota": "",
+            "cantidad": 2.0,
+            "envio": "Retira en local",
+            "total": 6000.0,
+            "pagado": 6000.0,
+            "estado": "Entregado",
+            "items": [
+                {
+                    "nombre": "foto completa a4",
+                    "cantidad": 2.0
+                }
+            ],
+            "insumos_descontados": {
+                "Kit Tinta Brother Color": 2.0,
+                "Papel Fotográfico A4": 2.0
+            }
+        }
+    ],
+    "gastos": [
+        {
+            "fecha": "18/12/2026",
+            "categoria": "Compra Insumos",
+            "descripcion": "Reposición 250 u. de Kit Tinta Brother Color",
+            "total": 117949.0
+        },
+        {
+            "fecha": "18/12/2026",
+            "categoria": "Compra Insumos",
+            "descripcion": "Reposición 98 u. de Papel Fotográfico A4",
+            "total": 19502.0
+        }
+    ]
+}

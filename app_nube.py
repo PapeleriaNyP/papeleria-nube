@@ -1,0 +1,459 @@
+import math, json
+import streamlit as st
+from datetime import datetime, date
+from motor import calcular_producto, filtrar_ventas
+from logica_web import es_hoja, totalizar_pedido, generar_texto_presupuesto, crear_pdf_bytes
+from nube_supabase import iniciar_sesion_web, registrar_usuario_web, cargar_datos_usuario, guardar_datos_usuario
+
+st.set_page_config(page_title="Papelería Creativa N y P", page_icon="✨", layout="wide")
+
+def guardar_todo():
+    guardar_datos_usuario(
+        st.session_state.user_id,
+        st.session_state.user_email,
+        st.session_state.user_token,
+        st.session_state.datos
+    )
+
+# ==================== PANTALLA DE INICIO DE SESIÓN ====================
+if "user_id" not in st.session_state:
+    col_v1, col_centro, col_v2 = st.columns([1, 1.4, 1])
+    with col_centro:
+        st.markdown("<br>", unsafe_allow_html=True)
+        try:
+            st.image("logo.png", width=110)
+        except Exception:
+            pass
+        st.title("✨ Papelería Creativa N y P")
+        st.caption("Inicia sesión con tu cuenta para acceder a tus precios, stock y balance desde cualquier dispositivo.")
+
+        tab_login, tab_reg = st.tabs(["🔑 Iniciar Sesión", "🆕 Crear Cuenta Nueva"])
+        with tab_login:
+            with st.form("form_login"):
+                mail_in = st.text_input("Correo electrónico")
+                pass_in = st.text_input("Contraseña", type="password")
+                if st.form_submit_button("Entrar a mi Imprenta", type="primary", use_container_width=True):
+                    try:
+                        user, token = iniciar_sesion_web(mail_in.strip(), pass_in)
+                        st.session_state.user_id = user.id
+                        st.session_state.user_email = user.email
+                        st.session_state.user_token = token
+                        st.session_state.datos = cargar_datos_usuario(user.id, user.email, token)
+                        st.rerun()
+                    except Exception:
+                        st.error("Correo o contraseña incorrectos. Revisa tus datos.")
+
+        with tab_reg:
+            with st.form("form_registro"):
+                mail_reg = st.text_input("Tu correo electrónico")
+                pass_reg = st.text_input("Crea una contraseña (mínimo 6 caracteres)", type="password")
+                if st.form_submit_button("Registrarme y Entrar", type="primary", use_container_width=True):
+                    try:
+                        user, token = registrar_usuario_web(mail_reg.strip(), pass_reg)
+                        if token:
+                            st.session_state.user_id = user.id
+                            st.session_state.user_email = user.email
+                            st.session_state.user_token = token
+                            st.session_state.datos = cargar_datos_usuario(user.id, user.email, token)
+                            st.rerun()
+                        else:
+                            st.success("Cuenta creada. Ahora entra en la pestaña 'Iniciar Sesión'.")
+                    except Exception as e:
+                        st.error(f"No se pudo crear la cuenta: {e}")
+    st.stop()
+
+
+
+
+# ==================== APLICACIÓN PRINCIPAL ====================
+if "carrito" not in st.session_state:
+    st.session_state.carrito = []
+if "receta_temp" not in st.session_state:
+    st.session_state.receta_temp = []
+
+datos = st.session_state.datos
+
+with st.sidebar:
+    try:
+        st.image("logo.png", width=85)
+    except Exception:
+        pass
+    st.title("Papelería N y P")
+    st.success(f"👤 {st.session_state.user_email}")
+
+    st.download_button("📄 PDF Catálogo", data=crear_pdf_bytes(datos, "catalogo"), file_name="Catalogo_NyP.pdf", mime="application/pdf", use_container_width=True)
+    st.download_button("📦 PDF Stock", data=crear_pdf_bytes(datos, "stock"), file_name="Stock_NyP.pdf", mime="application/pdf", use_container_width=True)
+    st.download_button("💾 Descargar Backup JSON", data=json.dumps(datos, indent=4, ensure_ascii=False), file_name=f"Backup_NyP_{datetime.now().strftime('%Y-%m-%d')}.json", mime="application/json", use_container_width=True)
+
+    with st.expander("📥 Importar mi archivo JSON anterior"):
+        archivo_subido = st.file_uploader("Sube tu datos_imprenta.json", type=["json"])
+        if archivo_subido and st.button("Cargar datos a mi cuenta", use_container_width=True):
+            nuevos = json.load(archivo_subido)
+            if isinstance(nuevos, dict) and "productos" in nuevos:
+                st.session_state.datos = nuevos
+                guardar_todo()
+                st.success("¡Datos importados a tu cuenta!")
+                st.rerun()
+
+    st.divider()
+    if st.button("🚪 Cerrar Sesión", use_container_width=True):
+        for k in ["user_id", "user_email", "user_token", "datos", "carrito", "receta_temp"]:
+            st.session_state.pop(k, None)
+        st.rerun()
+
+criticos = [i["nombre"] for i in datos.get("insumos", []) if i.get("stock", i.get("unidades", 0)) <= i.get("minimo", 0)]
+if criticos:
+    st.warning(f"⚠️ **Stock bajo en {len(criticos)} insumo(s):** {', '.join(criticos)}")
+
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    "1. Ventas", "2. Historial", "3. Productos", "4. Insumos y Stock", "5. Gastos y Balance", "6. Impresoras y Envíos"
+])
+
+# ==================== TAB 1: VENTAS ====================
+with tab1:
+    col_izq, col_der = st.columns([1.2, 1])
+    with col_izq:
+        st.subheader("Catálogo y Cotizador")
+        busq_cat = st.text_input("🔍 Buscar producto", key="busq_cat")
+        prods_filtrados = [p for p in datos.get("productos", []) if busq_cat.lower() in p["nombre"].lower()]
+        prod_sel, cant_sel = None, 1.0
+
+        if prods_filtrados:
+            nombres_p = [f"{p['nombre']} (${calcular_producto(p, datos)[4]:,.0f} c/u)" for p in prods_filtrados]
+            sel_idx = st.selectbox("Selecciona un producto", range(len(nombres_p)), format_func=lambda i: nombres_p[i])
+            prod_sel = prods_filtrados[sel_idx]
+
+            c1, c2 = st.columns([1, 1])
+            cant_sel = c1.number_input("Cantidad", min_value=1.0, value=1.0, step=1.0)
+            if c2.button("➕ Agregar al pedido combinado", use_container_width=True):
+                st.session_state.carrito.append((prod_sel, cant_sel))
+                st.rerun()
+
+        if st.session_state.carrito:
+            st.info("🛒 **Pedido combinado:** " + " + ".join(f"{c:g}x {p['nombre']}" for p, c in st.session_state.carrito))
+            if st.button("🧹 Vaciar carrito"):
+                st.session_state.carrito = []
+                st.rerun()
+
+    with col_der:
+        st.subheader("Datos del Pedido")
+        items_activos = st.session_state.carrito if st.session_state.carrito else ([(prod_sel, cant_sel)] if prod_sel else [])
+
+        f1, f2 = st.columns(2)
+        v_fecha = f1.date_input("Fecha del pedido", value=date.today(), format="DD/MM/YYYY")
+        v_cliente = f2.text_input("Cliente", placeholder="Consumidor Final")
+
+        e1, e2 = st.columns(2)
+        envio_nom = e1.selectbox("Envío", ["Retira en local", "Menos de 5 cuadras", "Entre 1 km y 5 km", "Zona Centro"])
+        hoja_entera = e2.checkbox("Cobrar hoja entera")
+
+        v_sena = st.number_input("Seña / Abonado ($ — dejar en 0 si paga todo)", min_value=0.0, value=0.0, step=500.0)
+        v_nota = st.text_input("Nota / Temática")
+
+        if items_activos:
+            norm, may, desc, env = totalizar_pedido(datos, items_activos, envio_nom, hoja_entera)
+            cobrar = may if desc > 0 else norm
+            st.metric("TOTAL FINAL", f"${cobrar:,.0f}", delta=f"Descuento {desc:g}% aplicado" if desc > 0 else None)
+
+            with st.expander("📋 Ver texto para copiar en WhatsApp"):
+                st.code(generar_texto_presupuesto(datos, items_activos, envio_nom, hoja_entera, v_nota, v_sena), language=None)
+
+            if st.button("✅ Confirmar y Registrar Venta", type="primary", use_container_width=True):
+                pagado = v_sena if v_sena > 0 else cobrar
+                if pagado > cobrar:
+                    st.error("La seña no puede ser mayor al total.")
+                else:
+                    requerido = {}
+                    for pr, c in items_activos:
+                        for r in pr.get("receta", []):
+                            nec = math.ceil(r["cantidad"] * c) if (hoja_entera and 0 < r["cantidad"] < 1 and es_hoja(r["insumo"])) else (r["cantidad"] * c)
+                            requerido[r["insumo"]] = requerido.get(r["insumo"], 0.0) + nec
+
+                    insumos_usados = {}
+                    for nom_ins, nec in requerido.items():
+                        ins_obj = next((i for i in datos.get("insumos", []) if i["nombre"] == nom_ins), None)
+                        if ins_obj:
+                            ins_obj["stock"] = max(0.0, ins_obj.get("stock", ins_obj["unidades"]) - nec)
+                            insumos_usados[nom_ins] = round(nec, 4)
+
+                    desc_prod = " + ".join(f"{c:g}x {p['nombre']}" for p, c in items_activos) if len(items_activos) > 1 else items_activos[0][0]["nombre"]
+                    if v_nota:
+                        desc_prod += f" [{v_nota}]"
+
+                    datos.setdefault("ventas", []).append({
+                        "fecha": f"{v_fecha.strftime('%d/%m/%Y')} {datetime.now().strftime('%H:%M')}",
+                        "cliente": v_cliente.strip() or "Consumidor Final",
+                        "producto": desc_prod,
+                        "nota": v_nota,
+                        "cantidad": sum(c for _, c in items_activos),
+                        "envio": envio_nom,
+                        "total": cobrar,
+                        "pagado": pagado,
+                        "estado": "Entregado" if pagado >= cobrar else "Pendiente",
+                        "items": [{"nombre": p["nombre"], "cantidad": c} for p, c in items_activos],
+                        "insumos_descontados": insumos_usados
+                    })
+                    st.session_state.carrito = []
+                    guardar_todo()
+                    st.success("¡Venta guardada en la nube!")
+                    st.rerun()
+
+
+
+
+
+# ==================== TAB 2: HISTORIAL ====================
+with tab2:
+    st.subheader("Historial y Control de Pedidos")
+    fh1, fh2 = st.columns([1, 1])
+    filtro_hist = fh1.selectbox("Filtrar por", ["Todas", "Pendientes / Con Saldo", "Hoy", "Últimos 7 días", "Este Mes"])
+    busq_hist = fh2.text_input("🔍 Buscar cliente o producto")
+
+    modo_f = "Todas" if filtro_hist == "Pendientes / Con Saldo" else filtro_hist
+    ventas_vis = []
+    for idx_real, v in enumerate(datos.get("ventas", [])):
+        if v not in filtrar_ventas(datos.get("ventas", []), modo_f):
+            continue
+        tot, pag = v.get("total", 0.0), v.get("pagado", v.get("total", 0.0))
+        sal = max(0.0, tot - pag)
+        est = v.get("estado", "Entregado")
+        if filtro_hist == "Pendientes / Con Saldo" and est == "Entregado" and sal <= 0:
+            continue
+        if busq_hist and busq_hist.lower() not in v["cliente"].lower() and busq_hist.lower() not in v["producto"].lower():
+            continue
+        ventas_vis.append((idx_real, v))
+
+    for idx_real, v in reversed(ventas_vis):
+        tot, pag = v.get("total", 0.0), v.get("pagado", tot)
+        sal = max(0.0, tot - pag)
+        with st.container(border=True):
+            c_info, c_acc = st.columns([2, 1.5])
+            c_info.markdown(f"**{v['cliente']}** — {v['producto']}  \n📅 {v['fecha']} | Estado: **{v.get('estado', 'Entregado')}** | Total: **${tot:,.0f}** (Abonado: ${pag:,.0f} | Saldo: **${sal:,.0f}**)")
+            b1, b2, b3, b4 = c_acc.columns(4)
+            if b1.button("🔄 Estado", key=f"est_{idx_real}"):
+                estados = ["Pendiente", "En producción", "Listo", "Entregado"]
+                act = v.get("estado", "Entregado")
+                v["estado"] = estados[(estados.index(act) + 1) % len(estados)] if act in estados else "Pendiente"
+                guardar_todo()
+                st.rerun()
+            if sal > 0 and b2.button("💵 Cobrar", key=f"cob_{idx_real}"):
+                v["pagado"] = tot
+                if v.get("estado") == "Pendiente":
+                    v["estado"] = "Entregado"
+                guardar_todo()
+                st.rerun()
+            b3.download_button("🧾 PDF", data=crear_pdf_bytes(datos, "recibo", v), file_name=f"Recibo_{idx_real}.pdf", mime="application/pdf", key=f"pdf_{idx_real}")
+            if b4.button("🗑️", key=f"delv_{idx_real}"):
+                datos["ventas"].pop(idx_real)
+                guardar_todo()
+                st.rerun()
+
+# ==================== TAB 3: PRODUCTOS Y RECETAS ====================
+with tab3:
+    st.subheader("Armar o Editar Producto")
+    p1, p2, p3, p4 = st.columns([2, 1.5, 1, 1])
+    p_nom = p1.text_input("Nombre del Producto", value=st.session_state.get("edit_p_nom", ""))
+    imps_nombres = [i["nombre"] for i in datos.get("impresoras", [])]
+    p_imp = p2.selectbox("Impresora", imps_nombres if imps_nombres else ["Sin impresora"])
+    p_inf = p3.number_input("% Inflación", value=float(st.session_state.get("edit_p_inf", 20.0)), step=5.0)
+    p_gan = p4.number_input("% Ganancia", value=float(st.session_state.get("edit_p_gan", 100.0)), step=10.0)
+
+    r1, r2, r3 = st.columns([2, 1, 1])
+    ins_nombres = [i["nombre"] for i in datos.get("insumos", [])]
+    r_ins = r1.selectbox("Insumo para la receta", ins_nombres) if ins_nombres else None
+    r_cant = r2.text_input("Cantidad (ej: 0.25 o 1/4)", value="1")
+    if r3.button("➕ Agregar Insumo", use_container_width=True):
+        try:
+            if "/" in r_cant:
+                partes = r_cant.split("/", 1)
+                c_val = round(float(partes[0]) / float(partes[1]), 5)
+            else:
+                c_val = float(r_cant.replace(",", "."))
+            if c_val > 0 and r_ins:
+                st.session_state.receta_temp = [r for r in st.session_state.receta_temp if r["insumo"] != r_ins]
+                st.session_state.receta_temp.append({"insumo": r_ins, "cantidad": c_val})
+                st.rerun()
+        except Exception:
+            st.error("Cantidad inválida.")
+
+    if st.session_state.receta_temp:
+        st.info("📋 **Receta actual:** " + ", ".join(f"{r['cantidad']:g}x {r['insumo']}" for r in st.session_state.receta_temp))
+        gs1, gs2 = st.columns(2)
+        if gs1.button("💾 Guardar Producto", type="primary", use_container_width=True):
+            if p_nom.strip():
+                datos["productos"] = [p for p in datos.get("productos", []) if p["nombre"].lower() != p_nom.strip().lower()]
+                datos["productos"].append({"nombre": p_nom.strip(), "impresora": p_imp, "inflacion": p_inf, "ganancia": p_gan, "receta": list(st.session_state.receta_temp)})
+                st.session_state.receta_temp = []
+                st.session_state.edit_p_nom = ""
+                guardar_todo()
+                st.success("Producto guardado en la nube.")
+                st.rerun()
+        if gs2.button("🧹 Limpiar Receta", use_container_width=True):
+            st.session_state.receta_temp = []
+            st.rerun()
+
+    st.divider()
+    for idx_p, pr in enumerate(datos.get("productos", [])):
+        base, _, imp_p, gan, final = calcular_producto(pr, datos)
+        cp1, cp2, cp3 = st.columns([3, 1, 1])
+        cp1.write(f"**{pr['nombre']}** — Costo: ${base:,.0f} | Precio Final: **${final:,.0f}**")
+        if cp2.button("✏️ Editar", key=f"edp_{idx_p}"):
+            st.session_state.edit_p_nom = pr["nombre"]
+            st.session_state.edit_p_inf = pr.get("inflacion", 20.0)
+            st.session_state.edit_p_gan = pr.get("ganancia", 100.0)
+            st.session_state.receta_temp = [dict(r) for r in pr.get("receta", [])]
+            st.rerun()
+        if cp3.button("🗑️ Borrar", key=f"delp_{idx_p}"):
+            datos["productos"].pop(idx_p)
+            guardar_todo()
+            st.rerun()
+
+
+
+
+
+# ==================== TAB 4: INSUMOS Y STOCK (CON FECHA ELEGIBLE) ====================
+with tab4:
+    st.subheader("Compra / Reposición de Insumos y Stock")
+    with st.form("form_insumo"):
+        fi1, fi2, fi3 = st.columns([2, 1, 1])
+        i_nom = fi1.text_input("Nombre del Material")
+        i_pre = fi2.number_input("Precio del Paquete ($)", min_value=0.0, step=500.0)
+        i_uni = fi3.number_input("Unidades por Paquete", min_value=1.0, value=100.0, step=10.0)
+
+        fi4, fi5, fi6 = st.columns([1, 1, 1])
+        i_cant_comp = fi4.number_input("Cantidad comprada / a sumar", min_value=0.0, value=100.0, step=10.0)
+        i_min = fi5.number_input("Stock Mínimo alerta", min_value=0.0, value=20.0, step=5.0)
+        i_fecha_compra = fi6.date_input("📅 Fecha de la compra", value=date.today(), format="DD/MM/YYYY")
+
+        i_lnk = st.text_input("Link de Mercado Libre (opcional)")
+        registrar_gasto_auto = st.checkbox("💸 Registrar automáticamente esta compra como Gasto en el Balance (con la fecha elegida)", value=True)
+
+        b_ins1, b_ins2 = st.columns(2)
+        guardar_nuevo = b_ins1.form_submit_button("💾 Guardar / Reemplazar Insumo", use_container_width=True)
+        sumar_repo = b_ins2.form_submit_button("➕ Sumar Reposición al Stock Existente", type="primary", use_container_width=True)
+
+        if (guardar_nuevo or sumar_repo) and i_nom.strip():
+            existente = next((i for i in datos.get("insumos", []) if i["nombre"].lower() == i_nom.strip().lower()), None)
+            stk_previo = existente.get("stock", existente["unidades"]) if (existente and sumar_repo) else 0.0
+            nuevo_stk = stk_previo + i_cant_comp
+            fecha_str = i_fecha_compra.strftime("%d/%m/%Y")
+
+            datos["insumos"] = [i for i in datos.get("insumos", []) if i["nombre"].lower() != i_nom.strip().lower()]
+            datos["insumos"].append({
+                "nombre": i_nom.strip(),
+                "precio": i_pre,
+                "unidades": i_uni,
+                "stock": nuevo_stk,
+                "minimo": i_min,
+                "link": i_lnk.strip(),
+                "fecha": fecha_str,
+                "estado": "Reposición" if sumar_repo else "Cargado"
+            })
+            if registrar_gasto_auto and i_pre > 0 and i_cant_comp > 0:
+                costo_compra = round((i_pre / i_uni) * i_cant_comp, 0)
+                datos.setdefault("gastos", []).append({
+                    "fecha": fecha_str,
+                    "categoria": "Compra Insumos",
+                    "descripcion": f"Compra {i_cant_comp:g} u. de {i_nom.strip()}",
+                    "total": costo_compra
+                })
+            guardar_todo()
+            st.success(f"Insumo '{i_nom.strip()}' guardado con fecha {fecha_str}.")
+            st.rerun()
+
+    st.divider()
+    for idx_i, it in enumerate(datos.get("insumos", [])):
+        cu = it["precio"] / it["unidades"] if it.get("unidades", 0) > 0 else 0
+        stk = it.get("stock", it["unidades"])
+        alerta = "⚠️ " if stk <= it.get("minimo", 0) else ""
+        ci1, ci2 = st.columns([4, 1])
+        ci1.write(f"{alerta}**{it['nombre']}** | Paq: ${it['precio']:,.0f} ({it['unidades']:g} u.) | Costo c/u: **${cu:,.2f}** | Stock: **{stk:.1f} u.** | Últ. compra: {it.get('fecha', '-')}")
+        if ci2.button("🗑️", key=f"deli_{idx_i}"):
+            datos["insumos"].pop(idx_i)
+            guardar_todo()
+            st.rerun()
+
+# ==================== TAB 5: GASTOS Y BALANCE ====================
+with tab5:
+    st.subheader("Registro de Gastos y Balance")
+    with st.form("form_gasto"):
+        g1, g2, g3, g4 = st.columns([1, 1.5, 2, 1])
+        g_fec = g1.date_input("Fecha", value=date.today(), format="DD/MM/YYYY")
+        g_cat = g2.selectbox("Categoría", ["Compra Insumos", "Tintas / Repuestos", "Servicios (Luz/Int.)", "Publicidad", "Envíos / Nafta", "Otros"])
+        g_desc = g3.text_input("Descripción")
+        g_mon = g4.number_input("Monto ($)", min_value=0.0, step=500.0)
+        if st.form_submit_button("💾 Registrar Gasto", type="primary"):
+            if g_desc.strip() and g_mon > 0:
+                datos.setdefault("gastos", []).append({"fecha": g_fec.strftime("%d/%m/%Y"), "categoria": g_cat, "descripcion": g_desc.strip(), "total": g_mon})
+                guardar_todo()
+                st.rerun()
+
+    per = st.selectbox("Período del Balance", ["Este Mes", "Hoy", "Últimos 7 días", "Todas"])
+    ventas_f = filtrar_ventas(datos.get("ventas", []), per)
+    gastos_f = filtrar_ventas(datos.get("gastos", []), per)
+
+    ing = sum(v.get("pagado", v.get("total", 0.0)) for v in ventas_f)
+    pend = sum(max(0.0, v.get("total", 0.0) - v.get("pagado", v.get("total", 0.0))) for v in ventas_f)
+    gas = sum(g.get("total", 0.0) for g in gastos_f)
+    neto = ing - gas
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Cobrado Real", f"${ing:,.0f}")
+    m2.metric("Por Cobrar", f"${pend:,.0f}")
+    m3.metric("Gastos", f"${gas:,.0f}")
+    m4.metric("GANANCIA NETA", f"${neto:,.0f}")
+
+    st.write("### Detalle de Gastos del Período")
+    for idx_g, g in enumerate(datos.get("gastos", [])):
+        if g not in gastos_f:
+            continue
+        cg1, cg2 = st.columns([4, 1])
+        cg1.write(f"📅 {g['fecha']} | **{g['categoria']}** — {g['descripcion']} : **${g['total']:,.0f}**")
+        if cg2.button("🗑️", key=f"delg_{idx_g}"):
+            datos["gastos"].pop(idx_g)
+            guardar_todo()
+            st.rerun()
+
+# ==================== TAB 6: IMPRESORAS Y ENVÍOS ====================
+with tab6:
+    st.subheader("Mis Impresoras y Amortización")
+    with st.form("form_impresora"):
+        im1, im2, im3, im4 = st.columns([2, 1, 1, 1])
+        imp_nom = im1.text_input("Nombre Impresora")
+        imp_val = im2.number_input("Valor ($)", min_value=0.0, step=10000.0)
+        imp_mes = im3.number_input("Plazo (meses)", min_value=1, value=12, step=1)
+        imp_pct = im4.number_input("% Recargo por Uso", min_value=0.0, value=10.0, step=5.0)
+        if st.form_submit_button("💾 Guardar Impresora"):
+            if imp_nom.strip():
+                datos["impresoras"] = [i for i in datos.get("impresoras", []) if i["nombre"].lower() != imp_nom.strip().lower()]
+                datos["impresoras"].append({"nombre": imp_nom.strip(), "valor": imp_val, "meses": int(imp_mes), "porcentaje": imp_pct})
+                guardar_todo()
+                st.rerun()
+
+    for idx_imp, imp in enumerate(datos.get("impresoras", [])):
+        ci_a, ci_b = st.columns([4, 1])
+        ci_a.write(f"🖨️ **{imp['nombre']}** — Valor: ${imp['valor']:,.0f} | Plazo: {imp['meses']} meses | Amortización: **{imp['porcentaje']:g}%**")
+        if ci_b.button("🗑️", key=f"delimp_{idx_imp}"):
+            datos["impresoras"].pop(idx_imp)
+            guardar_todo()
+            st.rerun()
+
+    st.divider()
+    st.subheader("Tarifas de Envío y Descuentos Mayoristas")
+    cfg = datos.setdefault("config", {})
+    c1, c2, c3, c4 = st.columns(4)
+    cfg["precio_nafta"] = c1.number_input("Litro Nafta ($)", value=float(cfg.get("precio_nafta", 1200.0)))
+    cfg["litros_cerca"] = c2.number_input("Litros (< 5 cuadras)", value=float(cfg.get("litros_cerca", 0.5)))
+    cfg["litros_medio"] = c3.number_input("Litros (1 a 5 km)", value=float(cfg.get("litros_medio", 1.2)))
+    cfg["litros_centro"] = c4.number_input("Litros (Centro)", value=float(cfg.get("litros_centro", 2.0)))
+
+    d1, d2, d3, d4 = st.columns(4)
+    cfg["cant_m1"] = d1.number_input("Cant. Mayorista 1", value=int(cfg.get("cant_m1", 50)))
+    cfg["desc_m1"] = d2.number_input("% Descuento 1", value=float(cfg.get("desc_m1", 10.0)))
+    cfg["cant_m2"] = d3.number_input("Cant. Mayorista 2", value=int(cfg.get("cant_m2", 100)))
+    cfg["desc_m2"] = d4.number_input("% Descuento 2", value=float(cfg.get("desc_m2", 20.0)))
+
+    if st.button("💾 Guardar Tarifas y Descuentos", type="primary"):
+        guardar_todo()
+        st.success("Configuración guardada en la nube.")
