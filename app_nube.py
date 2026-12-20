@@ -8,14 +8,16 @@ from nube_supabase import iniciar_sesion_web, registrar_usuario_web, cargar_dato
 st.set_page_config(page_title="Papelería Creativa N y P", page_icon="logo.png", layout="wide")
 st.markdown('<link rel="manifest" href="/app/static/manifest.json">', unsafe_allow_html=True)
 
-
 def guardar_todo():
-    guardar_datos_usuario(
+    nuevo_tok, nuevo_rtok = guardar_datos_usuario(
         st.session_state.user_id,
         st.session_state.user_email,
         st.session_state.user_token,
+        st.session_state.get("refresh_token"),
         st.session_state.datos
     )
+    st.session_state.user_token = nuevo_tok
+    st.session_state.refresh_token = nuevo_rtok
 
 # ==================== PANTALLA DE INICIO DE SESIÓN ====================
 if "user_id" not in st.session_state:
@@ -36,10 +38,11 @@ if "user_id" not in st.session_state:
                 pass_in = st.text_input("Contraseña", type="password")
                 if st.form_submit_button("Entrar a mi Imprenta", type="primary", use_container_width=True):
                     try:
-                        user, token = iniciar_sesion_web(mail_in.strip(), pass_in)
+                        user, token, rtoken = iniciar_sesion_web(mail_in.strip(), pass_in)
                         st.session_state.user_id = user.id
                         st.session_state.user_email = user.email
                         st.session_state.user_token = token
+                        st.session_state.refresh_token = rtoken
                         st.session_state.datos = cargar_datos_usuario(user.id, user.email, token)
                         st.rerun()
                     except Exception:
@@ -51,11 +54,12 @@ if "user_id" not in st.session_state:
                 pass_reg = st.text_input("Crea una contraseña (mínimo 6 caracteres)", type="password")
                 if st.form_submit_button("Registrarme y Entrar", type="primary", use_container_width=True):
                     try:
-                        user, token = registrar_usuario_web(mail_reg.strip(), pass_reg)
+                        user, token, rtoken = registrar_usuario_web(mail_reg.strip(), pass_reg)
                         if token:
                             st.session_state.user_id = user.id
                             st.session_state.user_email = user.email
                             st.session_state.user_token = token
+                            st.session_state.refresh_token = rtoken
                             st.session_state.datos = cargar_datos_usuario(user.id, user.email, token)
                             st.rerun()
                         else:
