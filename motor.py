@@ -79,11 +79,16 @@ def calcular_producto(prod, datos):
     pct_imp = imp_obj["porcentaje"] if imp_obj else prod.get("mantenimiento", 0.0)
     imp_pesos = costo_inf * (pct_imp / 100.0)
     
-    pct_gan = prod.get("ganancia", 0.0)
-    gan_pesos = costo_inf * (pct_gan / 100.0)
-    
-    precio_final = round(costo_inf + imp_pesos + gan_pesos, 0)
+    if prod.get("modo_precio") == "fijo" and prod.get("precio_fijo", 0) > 0:
+        precio_final = round(float(prod["precio_fijo"]), 0)
+        gan_pesos = precio_final - costo_inf - imp_pesos
+    else:
+        pct_gan = prod.get("ganancia", 0.0)
+        gan_pesos = costo_inf * (pct_gan / 100.0)
+        precio_final = round(costo_inf + imp_pesos + gan_pesos, 0)
+        
     return costo_base, costo_inf, imp_pesos, gan_pesos, precio_final
+
 
 def calcular_envio(zona, datos_o_config):
     cfg = datos_o_config.get("config", datos_o_config) if isinstance(datos_o_config, dict) else {}
