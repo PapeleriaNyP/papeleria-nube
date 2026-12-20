@@ -100,3 +100,46 @@ def crear_pdf_bytes(datos, tipo, venta=None):
         pdf.cell(0, 9, f"Total: ${tot:,.0f}  |  Abonado: ${pag:,.0f}  |  Saldo: ${max(0.0, tot - pag):,.0f}", border=1, new_x="LMARGIN", new_y="NEXT")
 
     return bytes(pdf.output())
+
+def crear_pdf_ventas_lista(ventas_lista, titulo_filtro="Todas"):
+    pdf = FPDF()
+    pdf.add_page()
+    if os.path.exists("logo.png"):
+        pdf.image("logo.png", x=14, y=10, w=20)
+        pdf.set_xy(38, 12)
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(0, 7, _txt_seguro(f"PAPELERIA CREATIVA N y P - VENTAS ({titulo_filtro})"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(38 if os.path.exists("logo.png") else 10)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(0, 6, f"Emitido: {datetime.now().strftime('%d/%m/%Y %H:%M')} | Cantidad: {len(ventas_lista)} pedidos", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(7)
+
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(24, 8, "Fecha", border=1)
+    pdf.cell(42, 8, "Cliente", border=1)
+    pdf.cell(68, 8, "Producto", border=1)
+    pdf.cell(28, 8, "Total", border=1, align="R")
+    pdf.cell(28, 8, "Abonado", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_font("Helvetica", "", 8.5)
+    suma_tot, suma_pag = 0.0, 0.0
+    for v in ventas_lista:
+        tot = float(v.get("total", 0.0))
+        pag = float(v.get("pagado", tot))
+        suma_tot += tot
+        suma_pag += pag
+        fec = str(v.get("fecha", ""))[:10]
+        cli = _txt_seguro(str(v.get("cliente", ""))[:22])
+        prd = _txt_seguro(str(v.get("producto", ""))[:36])
+        pdf.cell(24, 7, fec, border=1)
+        pdf.cell(42, 7, cli, border=1)
+        pdf.cell(68, 7, prd, border=1)
+        pdf.cell(28, 7, f"${tot:,.0f}", border=1, align="R")
+        pdf.cell(28, 7, f"${pag:,.0f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
+
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(134, 8, "TOTALES DEL LISTADO", border=1)
+    pdf.cell(28, 8, f"${suma_tot:,.0f}", border=1, align="R")
+    pdf.cell(28, 8, f"${suma_pag:,.0f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
+    return bytes(pdf.output())
