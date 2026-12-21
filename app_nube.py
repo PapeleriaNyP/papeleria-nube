@@ -141,6 +141,39 @@ tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
 
 # ==================== TAB 1: VENTAS ====================
 with tab1:
+    # 1. CALCULADORA DE PLANCHAS / CORTES POR HOJA (A4 / A3)
+    with st.expander("📐 Calculadora de cortes por hoja (¿Cuántos entran en A4 / A3?)"):
+        cc1, cc2, cc3, cc4 = st.columns([1.2, 1, 1, 1])
+        tam_hoja = cc1.selectbox("Tamaño de hoja", ["A4 (21 x 29.7 cm)", "A3 (29.7 x 42 cm)", "Personalizada"])
+        if tam_hoja == "A4 (21 x 29.7 cm)":
+            h_ancho, h_alto = 21.0, 29.7
+        elif tam_hoja == "A3 (29.7 x 42 cm)":
+            h_ancho, h_alto = 29.7, 42.0
+        else:
+            h_ancho = cc1.number_input("Ancho hoja (cm)", min_value=1.0, value=21.0, step=0.5)
+            h_alto = cc1.number_input("Alto hoja (cm)", min_value=1.0, value=29.7, step=0.5)
+
+        d_ancho = cc2.number_input("Ancho diseño (cm)", min_value=0.5, value=5.0, step=0.5)
+        d_alto = cc3.number_input("Alto diseño (cm)", min_value=0.5, value=5.0, step=0.5)
+        cant_pedida_calc = cc4.number_input("Cantidad que pide el cliente", min_value=1, value=50, step=10)
+
+        margen_cm = 1.0  # 0.5 cm por lado para marcas de registro/corte
+        util_w = max(0.1, h_ancho - margen_cm)
+        util_h = max(0.1, h_alto - margen_cm)
+        opcion_normal = int(util_w // d_ancho) * int(util_h // d_alto)
+        opcion_rotada = int(util_w // d_alto) * int(util_h // d_ancho)
+        entran_por_hoja = max(opcion_normal, opcion_rotada)
+
+        if entran_por_hoja > 0:
+            hojas_nec = math.ceil(cant_pedida_calc / entran_por_hoja)
+            fraccion_hoja = round(1.0 / entran_por_hoja, 4)
+            st.success(
+                f"✂️ Entran **{entran_por_hoja} unidades por hoja** (con 0.5 cm de margen).  \n"
+                f"📄 Para **{cant_pedida_calc} unidades** necesitas **{hojas_nec} hoja(s)** entera(s) *(equivale a **{fraccion_hoja:g}** de hoja por unidad)*."
+            )
+        else:
+            st.warning("El diseño es más grande que el área útil de la hoja seleccionada.")
+
     col_izq, col_der = st.columns([1.2, 1])
     with col_izq:
         st.subheader("Catálogo y Cotizador")
@@ -171,7 +204,6 @@ with tab1:
         st.subheader("Datos del Pedido")
         items_activos = st.session_state.carrito if st.session_state.carrito else ([(prod_sel, cant_sel)] if prod_sel else [])
 
-        # Mapa de clientes frecuentes con su último teléfono registrado
         mapa_tel_cli = {}
         for v in datos.get("ventas", []):
             nom_c = " ".join(str(v.get("cliente", "")).split()).title()
@@ -208,14 +240,10 @@ with tab1:
             f_ent_str = v_entrega.strftime("%d/%m/%Y")
             txt_wsp = generar_texto_presupuesto(datos, items_activos, envio_nom, hoja_entera, v_nota, v_sena, f_ent_str)
 
-            # Armado seguro del link para que no se corte ni se bloquee en Chrome
             tel_limpio = "".join(ch for ch in v_tel if ch.isdigit())
             texto_cod = urllib.parse.quote(txt_wsp)
             base_wsp = "https://" + "".join(["w", "e", "b", ".", "w", "h", "a", "t", "s", "a", "p", "p", ".", "c", "o", "m"]) + "/send?"
-            if tel_limpio:
-                url_wsp = base_wsp + "phone=" + tel_limpio + "&text=" + texto_cod
-            else:
-                url_wsp = base_wsp + "text=" + texto_cod
+            url_wsp = (base_wsp + "phone=" + tel_limpio + "&text=" + texto_cod) if tel_limpio else (base_wsp + "text=" + texto_cod)
 
             st.markdown(
                 f'<a href="{url_wsp}" target="_blank" rel="noopener noreferrer" '
@@ -224,10 +252,8 @@ with tab1:
                 f'📲 Enviar Presupuesto por WhatsApp Web</a>',
                 unsafe_allow_html=True
             )
-
             with st.expander("📋 Ver o copiar texto del presupuesto"):
                 st.code(txt_wsp, language=None)
-
 
             if st.button("✅ Confirmar y Registrar Venta", type="primary", use_container_width=True):
                 pagado = v_sena if v_sena > 0 else cobrar
@@ -276,7 +302,7 @@ with tab1:
 with tab2:
     st.subheader("Historial y Control de Pedidos")
 
-    # 1. AGENDA VISUAL DE ENTREGAS URGENTES (ATRASADOS, HOY Y MAÑANA)
+    # AGENDA VISUAL DE ENTREGAS URGENTES (ATRASADOS, HOY Y MAÑANA)
     hoy_dt = date.today()
     urgentes = []
     for v_u in datos.get("ventas", []):
@@ -300,7 +326,6 @@ with tab2:
             for _, etq_u, vu in urgentes:
                 st.write(f"• **{etq_u}** ({vu.get('fecha_entrega')}) — **{vu.get('cliente')}**: {vu.get('producto')} *(Estado: {vu.get('estado', 'Pendiente')})*")
 
-    # Filtros de búsqueda
     meses_disp = sorted({str(v.get("fecha", ""))[3:10] for v in datos.get("ventas", []) if len(str(v.get("fecha", ""))) >= 10}, reverse=True)
     opciones_filtro = ["Todas", "Pendientes / Con Saldo", "Hoy", "Últimos 7 días"] + [f"Mes {m}" for m in meses_disp]
 
@@ -351,18 +376,38 @@ with tab2:
         )
     devolver_stk_borrar = c_dev_h.checkbox("♻️ Devolver materiales al stock al borrar", value=True)
 
+    base_wsp_h = "https://" + "".join(["w", "e", "b", ".", "w", "h", "a", "t", "s", "a", "p", "p", ".", "c", "o", "m"]) + "/send?"
+
     for idx_real, v in reversed(ventas_vis):
         tot, pag = v.get("total", 0.0), v.get("pagado", tot)
         sal = max(0.0, tot - pag)
+        est_act = v.get("estado", "Entregado")
         ent_txt = f" | 🎯 Entrega: **{v['fecha_entrega']}**" if v.get("fecha_entrega") else ""
+
+        # Armado de mensaje personalizado de aviso/cobro para WhatsApp
+        cli_saludo = "" if v.get("cliente", "").lower() == "consumidor final" else f" {v.get('cliente')}"
+        if est_act == "Listo":
+            msg_aviso = f"¡Hola{cli_saludo}! 😊 Te avisamos desde *Papelería Creativa N y P* que tu pedido de *{v['producto']}* ya está *LISTO* para retirar/coordinar entrega."
+        elif sal > 0:
+            msg_aviso = f"¡Hola{cli_saludo}! 😊 Te escribimos desde *Papelería Creativa N y P* por tu pedido de *{v['producto']}* (Estado: {est_act})."
+        else:
+            msg_aviso = f"¡Hola{cli_saludo}! 😊 Gracias por tu compra en *Papelería Creativa N y P* (*{v['producto']}*)."
+
+        if sal > 0:
+            msg_aviso += f"\n💰 Total: ${tot:,.0f} | Abonado: ${pag:,.0f} | *Saldo pendiente: ${sal:,.0f}*"
+        msg_aviso += "\n¡Cualquier consulta estamos a disposición!"
+
+        tel_v = "".join(ch for ch in str(v.get("telefono", "")) if ch.isdigit())
+        txt_aviso_cod = urllib.parse.quote(msg_aviso)
+        url_aviso_wsp = (base_wsp_h + "phone=" + tel_v + "&text=" + txt_aviso_cod) if tel_v else (base_wsp_h + "text=" + txt_aviso_cod)
+
         with st.container(border=True):
-            c_info, c_acc = st.columns([2, 1.5])
-            c_info.markdown(f"**{v['cliente']}** — {v['producto']}  \n📅 Pedido: {v['fecha']}{ent_txt} | Estado: **{v.get('estado', 'Entregado')}** | Total: **${tot:,.0f}** (Abonado: ${pag:,.0f} | Saldo: **${sal:,.0f}**)")
-            b1, b2, b3, b4 = c_acc.columns(4)
+            c_info, c_acc = st.columns([2, 1.8])
+            c_info.markdown(f"**{v['cliente']}** — {v['producto']}  \n📅 Pedido: {v['fecha']}{ent_txt} | Estado: **{est_act}** | Total: **${tot:,.0f}** (Abonado: ${pag:,.0f} | Saldo: **${sal:,.0f}**)")
+            b1, b2, b3, b4, b5 = c_acc.columns([1.1, 1.1, 0.9, 1.1, 0.7])
             if b1.button("🔄 Estado", key=f"est_{idx_real}"):
                 estados = ["Pendiente", "En producción", "Listo", "Entregado"]
-                act = v.get("estado", "Entregado")
-                v["estado"] = estados[(estados.index(act) + 1) % len(estados)] if act in estados else "Pendiente"
+                v["estado"] = estados[(estados.index(est_act) + 1) % len(estados)] if est_act in estados else "Pendiente"
                 guardar_todo()
                 st.rerun()
             if sal > 0 and b2.button("💵 Cobrar", key=f"cob_{idx_real}"):
@@ -372,8 +417,13 @@ with tab2:
                 guardar_todo()
                 st.rerun()
             b3.download_button("🧾 PDF", data=crear_pdf_bytes(datos, "recibo", v), file_name=f"Recibo_{idx_real}.pdf", mime="application/pdf", key=f"pdf_{idx_real}")
-            if b4.button("🗑️", key=f"delv_{idx_real}"):
-                # Devolución automática de insumos al stock si la opción está marcada
+            b4.markdown(
+                f'<a href="{url_aviso_wsp}" target="_blank" rel="noopener noreferrer" '
+                f'style="display:block;text-align:center;background-color:#25D366;color:white;font-weight:bold;'
+                f'padding:6px 4px;border-radius:6px;text-decoration:none;font-size:13px;">📲 Avisar</a>',
+                unsafe_allow_html=True
+            )
+            if b5.button("🗑️", key=f"delv_{idx_real}"):
                 if devolver_stk_borrar and v.get("insumos_descontados"):
                     for nom_dev, cant_dev in v["insumos_descontados"].items():
                         ins_obj = next((i for i in datos.get("insumos", []) if i["nombre"] == nom_dev), None)
@@ -384,9 +434,10 @@ with tab2:
                 st.rerun()
 
 
+
 # ==================== TAB 3: PRODUCTOS ====================
 with tab3:
-    st.subheader("Armar o Editar Producto")
+    st.subheader("Armar o Editar Producto / Combo")
     modo_precio = st.radio(
         "¿Cómo quieres calcular el precio?",
         ["Calcular por % Ganancia", "Fijar Precio Final"],
@@ -395,7 +446,7 @@ with tab3:
     )
 
     p1, p2, p3, p4 = st.columns([2, 1.2, 1, 1])
-    p_nom = p1.text_input("Nombre del Producto", value=st.session_state.get("edit_p_nom", ""))
+    p_nom = p1.text_input("Nombre del Producto o Combo", value=st.session_state.get("edit_p_nom", ""))
     imps_nombres = [i["nombre"] for i in datos.get("impresoras", [])]
     p_imp = p2.selectbox("Máquina / Impresora", imps_nombres if imps_nombres else ["Sin impresora"])
     p_inf = p3.number_input("% Resguardo Inflación", value=float(st.session_state.get("edit_p_inf", 20.0)), step=5.0)
@@ -425,6 +476,24 @@ with tab3:
                 st.rerun()
         except Exception:
             st.error("Cantidad inválida.")
+
+    # ARMADOR DE COMBOS / KITS: SUMA TODOS LOS MATERIALES DE UN PRODUCTO YA CREADO
+    if datos.get("productos"):
+        with st.expander("🎁 Armar Combo: importar materiales desde un producto ya creado"):
+            cb1, cb2, cb3 = st.columns([2, 1, 1])
+            prods_combo_nom = [p["nombre"] for p in datos.get("productos", []) if p["nombre"].lower() != p_nom.strip().lower()]
+            if prods_combo_nom:
+                prod_base_c = cb1.selectbox("Producto a incluir en el combo", prods_combo_nom)
+                mult_combo = cb2.number_input("Cantidad de unidades", min_value=1.0, value=1.0, step=1.0)
+                if cb3.button("➕ Sumar al Combo", use_container_width=True):
+                    obj_p_base = next((p for p in datos["productos"] if p["nombre"] == prod_base_c), None)
+                    if obj_p_base:
+                        mapa_rec = {r["insumo"]: float(r["cantidad"]) for r in st.session_state.receta_temp}
+                        for r_item in obj_p_base.get("receta", []):
+                            nom_i_c = r_item["insumo"]
+                            mapa_rec[nom_i_c] = round(mapa_rec.get(nom_i_c, 0.0) + (float(r_item["cantidad"]) * mult_combo), 5)
+                        st.session_state.receta_temp = [{"insumo": k, "cantidad": v} for k, v in mapa_rec.items()]
+                        st.rerun()
 
     if st.session_state.receta_temp:
         st.info("📋 **Materiales cargados:** " + ", ".join(f"{r['cantidad']:g}x {r['insumo']}" for r in st.session_state.receta_temp))
@@ -493,6 +562,7 @@ with tab3:
             datos["productos"].pop(idx_p)
             guardar_todo()
             st.rerun()
+
 
 # ==================== TAB 4: INSUMOS Y STOCK ====================
 with tab4:
