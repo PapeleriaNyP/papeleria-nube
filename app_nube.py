@@ -698,32 +698,7 @@ with tab5:
     r1.metric("Total Vendido (Período)", f"${tot_vendido:,.0f}")
     r2.metric("Costo Solo Insumos", f"- ${costo_ins_per:,.0f}")
     r3.metric("GANANCIA REAL (Sin Insumos)", f"${ganancia_real_ventas:,.0f}")
-
-    st.divider()
-    st.markdown("#### 📈 Evolución Mensual: Cobrado vs. Gastos")
-    datos_meses = {}
-    for v_m in datos.get("ventas", []):
-        f_m = str(v_m.get("fecha", ""))
-        if len(f_m) >= 10:
-            clave_m = f"{f_m[6:10]}-{f_m[3:5]}"
-            reg_m = datos_meses.setdefault(clave_m, {"Cobrado ($)": 0.0, "Gastos ($)": 0.0})
-            reg_m["Cobrado ($)"] += float(v_m.get("pagado", v_m.get("total", 0.0)))
-    for g_m in datos.get("gastos", []):
-        f_g = str(g_m.get("fecha", ""))
-        if len(f_g) >= 10:
-            clave_m = f"{f_g[6:10]}-{f_g[3:5]}"
-            reg_m = datos_meses.setdefault(clave_m, {"Cobrado ($)": 0.0, "Gastos ($)": 0.0})
-            reg_m["Gastos ($)"] += float(g_m.get("total", 0.0))
-
-    if datos_meses:
-        meses_ord = sorted(datos_meses.keys())
-        chart_mensual = {
-            "Mes": [f"{m[5:7]}/{m[0:4]}" for m in meses_ord],
-            "Cobrado ($)": [datos_meses[m]["Cobrado ($)"] for m in meses_ord],
-            "Gastos ($)": [datos_meses[m]["Gastos ($)"] for m in meses_ord]
-        }
-        st.bar_chart(chart_mensual, x="Mes", y=["Cobrado ($)", "Gastos ($)"], color=["#25D366", "#FF4B4B"])
-        
+    
     st.divider()
     st.markdown("#### 🖨️ Ahorro Acumulado por Desgaste de Máquina")
     filas_imp = []
@@ -745,12 +720,6 @@ with tab5:
     st.markdown(f"#### 📦 Top Productos Más Vendidos ({per})")
     if ranking_prod_per:
         top_prods = sorted(ranking_prod_per.items(), key=lambda x: x[1]["unidades"], reverse=True)[:15]
-        top8_chart = {
-            "Producto": [nom_pr[:22] for nom_pr, _ in top_prods[:8]],
-            "Unidades": [info_pr["unidades"] for _, info_pr in top_prods[:8]]
-        }
-        st.bar_chart(top8_chart, x="Producto", y="Unidades")
-
         tabla_prods = [
             {
                 "Puesto": f"#{idx_pr}",
@@ -811,6 +780,7 @@ with tab5:
             datos["gastos"].pop(idx_g)
             guardar_todo()
             st.rerun()
+
 
 
 # ==================== TAB 6: MÁQUINAS Y ENVÍOS ====================
