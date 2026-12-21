@@ -275,6 +275,32 @@ with tab1:
 # ==================== TAB 2: HISTORIAL ====================
 with tab2:
     st.subheader("Historial y Control de Pedidos")
+
+    # 1. AGENDA VISUAL DE ENTREGAS URGENTES (ATRASADOS, HOY Y MAÑANA)
+    hoy_dt = date.today()
+    urgentes = []
+    for v_u in datos.get("ventas", []):
+        if v_u.get("estado", "Entregado") == "Entregado":
+            continue
+        f_ent_str = str(v_u.get("fecha_entrega", "")).strip()
+        if len(f_ent_str) >= 10:
+            try:
+                f_ent_dt = datetime.strptime(f_ent_str[:10], "%d/%m/%Y").date()
+                dias_dif = (f_ent_dt - hoy_dt).days
+                if dias_dif <= 1:
+                    etiqueta_u = "🚨 ATRASADO" if dias_dif < 0 else ("🔥 HOY" if dias_dif == 0 else "⏰ MAÑANA")
+                    urgentes.append((dias_dif, etiqueta_u, v_u))
+            except Exception:
+                pass
+
+    if urgentes:
+        urgentes.sort(key=lambda x: x[0])
+        with st.container(border=True):
+            st.error(f"📅 **Agenda de Entregas Próximas ({len(urgentes)} pedido(s) sin entregar):**")
+            for _, etq_u, vu in urgentes:
+                st.write(f"• **{etq_u}** ({vu.get('fecha_entrega')}) — **{vu.get('cliente')}**: {vu.get('producto')} *(Estado: {vu.get('estado', 'Pendiente')})*")
+
+    # Filtros de búsqueda
     meses_disp = sorted({str(v.get("fecha", ""))[3:10] for v in datos.get("ventas", []) if len(str(v.get("fecha", ""))) >= 10}, reverse=True)
     opciones_filtro = ["Todas", "Pendientes / Con Saldo", "Hoy", "Últimos 7 días"] + [f"Mes {m}" for m in meses_disp]
 
@@ -312,16 +338,18 @@ with tab2:
             continue
         ventas_vis.append((idx_real, v))
 
+    c_pdf_h, c_dev_h = st.columns([2, 1.2])
     if ventas_vis:
         lista_para_pdf = [v for _, v in reversed(ventas_vis)]
         etiqueta_pdf = f"{filtro_hist} - {filtro_cli}" if filtro_cli != "Todos los clientes" else filtro_hist
-        st.download_button(
+        c_pdf_h.download_button(
             f"📄 Descargar Listado PDF ({len(lista_para_pdf)} ventas)",
             data=crear_pdf_ventas_lista(lista_para_pdf, etiqueta_pdf),
             file_name=f"Listado_Ventas_{etiqueta_pdf.replace(' ', '_').replace('/', '-')}.pdf",
             mime="application/pdf",
             use_container_width=True
         )
+    devolver_stk_borrar = c_dev_h.checkbox("♻️ Devolver materiales al stock al borrar", value=True)
 
     for idx_real, v in reversed(ventas_vis):
         tot, pag = v.get("total", 0.0), v.get("pagado", tot)
@@ -345,9 +373,16 @@ with tab2:
                 st.rerun()
             b3.download_button("🧾 PDF", data=crear_pdf_bytes(datos, "recibo", v), file_name=f"Recibo_{idx_real}.pdf", mime="application/pdf", key=f"pdf_{idx_real}")
             if b4.button("🗑️", key=f"delv_{idx_real}"):
+                # Devolución automática de insumos al stock si la opción está marcada
+                if devolver_stk_borrar and v.get("insumos_descontados"):
+                    for nom_dev, cant_dev in v["insumos_descontados"].items():
+                        ins_obj = next((i for i in datos.get("insumos", []) if i["nombre"] == nom_dev), None)
+                        if ins_obj:
+                            ins_obj["stock"] = round(ins_obj.get("stock", ins_obj.get("unidades", 0)) + float(cant_dev), 4)
                 datos["ventas"].pop(idx_real)
                 guardar_todo()
                 st.rerun()
+
 
 # ==================== TAB 3: PRODUCTOS ====================
 with tab3:
@@ -462,6 +497,21 @@ with tab3:
 # ==================== TAB 4: INSUMOS Y STOCK ====================
 with tab4:
     st.subheader("Cargar, Editar o Reponer Insumos")
+
+    # PANEL DE ACTUALIZACIÓN MASIVA POR INFLACIÓN
+    with st.expander("📈 Aumento masivo de precios por inflación (% a todos los insumos)"):
+        am1, am2 = st.columns([1.5, 1])
+        pct_aumento = am1.number_input("Porcentaje de ajuste (ej: 10 para +10%, -5 para bajar 5%)", value=10.0, step=1.0)
+        if am2.button("🚀 Aplicar ajuste a TODOS los insumos", use_container_width=True):
+            if datos.get("insumos"):
+                factor = 1.0 + (pct_aumento / 100.0)
+                for ins_m in datos["insumos"]:
+                    ins_m["precio"] = round(float(ins_m.get("precio", 0.0)) * factor, 0)
+                    ins_m["fecha"] = date.today().strftime("%d/%m/%Y")
+                guardar_todo()
+                st.success(f"¡Se ajustaron {len(datos['insumos'])} insumos en un {pct_aumento:g}%! Todos tus productos ya tomaron los nuevos costos.")
+                st.rerun()
+
     fi1, fi2, fi3 = st.columns([2, 1, 1])
     i_nom = fi1.text_input("Nombre del Material", value=st.session_state.get("ed_i_nom", ""))
     i_pre = fi2.number_input("Precio del Paquete ($)", min_value=0.0, value=float(st.session_state.get("ed_i_pre", 0.0)), step=500.0)
@@ -535,6 +585,7 @@ with tab4:
             datos["insumos"].pop(idx_i)
             guardar_todo()
             st.rerun()
+
 
 # ==================== TAB 5: GASTOS Y BALANCE ====================
 with tab5:
@@ -649,6 +700,31 @@ with tab5:
     r3.metric("GANANCIA REAL (Sin Insumos)", f"${ganancia_real_ventas:,.0f}")
 
     st.divider()
+    st.markdown("#### 📈 Evolución Mensual: Cobrado vs. Gastos")
+    datos_meses = {}
+    for v_m in datos.get("ventas", []):
+        f_m = str(v_m.get("fecha", ""))
+        if len(f_m) >= 10:
+            clave_m = f"{f_m[6:10]}-{f_m[3:5]}"
+            reg_m = datos_meses.setdefault(clave_m, {"Cobrado ($)": 0.0, "Gastos ($)": 0.0})
+            reg_m["Cobrado ($)"] += float(v_m.get("pagado", v_m.get("total", 0.0)))
+    for g_m in datos.get("gastos", []):
+        f_g = str(g_m.get("fecha", ""))
+        if len(f_g) >= 10:
+            clave_m = f"{f_g[6:10]}-{f_g[3:5]}"
+            reg_m = datos_meses.setdefault(clave_m, {"Cobrado ($)": 0.0, "Gastos ($)": 0.0})
+            reg_m["Gastos ($)"] += float(g_m.get("total", 0.0))
+
+    if datos_meses:
+        meses_ord = sorted(datos_meses.keys())
+        chart_mensual = {
+            "Mes": [f"{m[5:7]}/{m[0:4]}" for m in meses_ord],
+            "Cobrado ($)": [datos_meses[m]["Cobrado ($)"] for m in meses_ord],
+            "Gastos ($)": [datos_meses[m]["Gastos ($)"] for m in meses_ord]
+        }
+        st.bar_chart(chart_mensual, x="Mes", y=["Cobrado ($)", "Gastos ($)"], color=["#25D366", "#FF4B4B"])
+        
+    st.divider()
     st.markdown("#### 🖨️ Ahorro Acumulado por Desgaste de Máquina")
     filas_imp = []
     todas_imps = sorted(set(list(fondo_imp_per.keys()) + list(fondo_imp_hist.keys())))
@@ -669,6 +745,12 @@ with tab5:
     st.markdown(f"#### 📦 Top Productos Más Vendidos ({per})")
     if ranking_prod_per:
         top_prods = sorted(ranking_prod_per.items(), key=lambda x: x[1]["unidades"], reverse=True)[:15]
+        top8_chart = {
+            "Producto": [nom_pr[:22] for nom_pr, _ in top_prods[:8]],
+            "Unidades": [info_pr["unidades"] for _, info_pr in top_prods[:8]]
+        }
+        st.bar_chart(top8_chart, x="Producto", y="Unidades")
+
         tabla_prods = [
             {
                 "Puesto": f"#{idx_pr}",
@@ -729,6 +811,7 @@ with tab5:
             datos["gastos"].pop(idx_g)
             guardar_todo()
             st.rerun()
+
 
 # ==================== TAB 6: MÁQUINAS Y ENVÍOS ====================
 with tab6:
