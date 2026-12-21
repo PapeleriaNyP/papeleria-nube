@@ -3,7 +3,7 @@ import streamlit as st
 from datetime import datetime, date
 from motor import calcular_producto, filtrar_ventas
 from logica_web import es_hoja, totalizar_pedido, generar_texto_presupuesto, crear_pdf_bytes, crear_pdf_ventas_lista
-from nube_supabase import iniciar_sesion_web, registrar_usuario_web, cargar_datos_usuario, guardar_datos_usuario
+from nube_supabase import obtener_cliente, iniciar_sesion_web, registrar_usuario_web, cargar_datos_usuario, guardar_datos_usuario
 
 # ==================== CONFIGURACIÓN GENERAL Y GUARDADO EN NUBE ====================
 st.set_page_config(page_title="Papelería Creativa N y P", page_icon="logo.png", layout="wide")
@@ -19,6 +19,23 @@ def guardar_todo():
     )
     st.session_state.user_token = nuevo_tok
     st.session_state.refresh_token = nuevo_rtok
+    if "ses" in st.query_params and nuevo_rtok:
+        st.query_params["ses"] = nuevo_rtok
+
+# RESTAURACIÓN AUTOMÁTICA SI HAY SESIÓN GUARDADA EN LA URL
+if "user_id" not in st.session_state and "ses" in st.query_params:
+    try:
+        cli_r = obtener_cliente()
+        res_r = cli_r.auth.refresh_session(st.query_params["ses"])
+        if res_r and res_r.user and res_r.session:
+            st.session_state.user_id = res_r.user.id
+            st.session_state.user_email = res_r.user.email
+            st.session_state.user_token = res_r.session.access_token
+            st.session_state.refresh_token = res_r.session.refresh_token
+            st.query_params["ses"] = res_r.session.refresh_token
+            st.session_state.datos = cargar_datos_usuario(res_r.user.id, res_r.user.email, res_r.session.access_token)
+    except Exception:
+        st.query_params.clear()
 
 # ==================== PANTALLA DE INICIO DE SESIÓN ====================
 if "user_id" not in st.session_state:
@@ -37,6 +54,7 @@ if "user_id" not in st.session_state:
             with st.form("form_login"):
                 mail_in = st.text_input("Correo electrónico")
                 pass_in = st.text_input("Contraseña", type="password")
+                recordar = st.checkbox("Mantener sesión iniciada en este navegador", value=True)
                 if st.form_submit_button("Entrar a mi Imprenta", type="primary", use_container_width=True):
                     try:
                         user, token, rtoken = iniciar_sesion_web(mail_in.strip(), pass_in)
@@ -44,6 +62,8 @@ if "user_id" not in st.session_state:
                         st.session_state.user_email = user.email
                         st.session_state.user_token = token
                         st.session_state.refresh_token = rtoken
+                        if recordar and rtoken:
+                            st.query_params["ses"] = rtoken
                         st.session_state.datos = cargar_datos_usuario(user.id, user.email, token)
                         st.rerun()
                     except Exception:
@@ -61,6 +81,8 @@ if "user_id" not in st.session_state:
                             st.session_state.user_email = user.email
                             st.session_state.user_token = token
                             st.session_state.refresh_token = rtoken
+                            if rtoken:
+                                st.query_params["ses"] = rtoken
                             st.session_state.datos = cargar_datos_usuario(user.id, user.email, token)
                             st.rerun()
                         else:
@@ -68,6 +90,7 @@ if "user_id" not in st.session_state:
                     except Exception as e:
                         st.error(f"No se pudo crear la cuenta: {e}")
     st.stop()
+
 
 # ==================== APLICACIÓN PRINCIPAL Y BARRA LATERAL ====================
 if "carrito" not in st.session_state:
@@ -101,9 +124,11 @@ with st.sidebar:
 
     st.divider()
     if st.button("🚪 Cerrar Sesión", use_container_width=True):
-        for k in ["user_id", "user_email", "user_token", "datos", "carrito", "receta_temp"]:
+        st.query_params.clear()
+        for k in ["user_id", "user_email", "user_token", "refresh_token", "datos", "carrito", "receta_temp"]:
             st.session_state.pop(k, None)
         st.rerun()
+
 
 # ==================== GUÍA RÁPIDA DE INICIO (ONBOARDING) ====================
 tiene_imp = len(datos.get("impresoras", [])) > 0
