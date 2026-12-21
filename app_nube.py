@@ -208,14 +208,26 @@ with tab1:
             f_ent_str = v_entrega.strftime("%d/%m/%Y")
             txt_wsp = generar_texto_presupuesto(datos, items_activos, envio_nom, hoja_entera, v_nota, v_sena, f_ent_str)
 
-            # Enlace directo universal compatible con WhatsApp Web y App móvil
+            # Armado seguro del link para que no se corte ni se bloquee en Chrome
             tel_limpio = "".join(ch for ch in v_tel if ch.isdigit())
             texto_cod = urllib.parse.quote(txt_wsp)
-            url_wsp = f"https://whatsapp.com{tel_limpio}&text={texto_cod}" if tel_limpio else f"https://whatsapp.com{texto_cod}"
+            base_wsp = "https://" + "https://whatsapp.com" + "/send?"
+            if tel_limpio:
+                url_wsp = base_wsp + "phone=" + tel_limpio + "&text=" + texto_cod
+            else:
+                url_wsp = base_wsp + "text=" + texto_cod
 
-            st.link_button("📲 Enviar Presupuesto por WhatsApp", url=url_wsp, use_container_width=True)
+            st.markdown(
+                f'<a href="{url_wsp}" target="_blank" rel="noopener noreferrer" '
+                f'style="display:block;text-align:center;background-color:#25D366;color:white;font-weight:bold;'
+                f'padding:10px;border-radius:8px;text-decoration:none;margin-bottom:8px;">'
+                f'📲 Enviar Presupuesto por WhatsApp Web</a>',
+                unsafe_allow_html=True
+            )
+
             with st.expander("📋 Ver o copiar texto del presupuesto"):
                 st.code(txt_wsp, language=None)
+
 
             if st.button("✅ Confirmar y Registrar Venta", type="primary", use_container_width=True):
                 pagado = v_sena if v_sena > 0 else cobrar
