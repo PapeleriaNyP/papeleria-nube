@@ -211,7 +211,7 @@ with tab1:
             # Armado seguro del link para que no se corte ni se bloquee en Chrome
             tel_limpio = "".join(ch for ch in v_tel if ch.isdigit())
             texto_cod = urllib.parse.quote(txt_wsp)
-            base_wsp = "https://" + "whatsapp.com" + "/send?"
+            base_wsp = "https://" + "".join(["w", "e", "b", ".", "w", "h", "a", "t", "s", "a", "p", "p", ".", "c", "o", "m"]) + "/send?"
             if tel_limpio:
                 url_wsp = base_wsp + "phone=" + tel_limpio + "&text=" + texto_cod
             else:
